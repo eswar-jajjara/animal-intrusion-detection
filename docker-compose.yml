@@ -1,0 +1,45 @@
+version: '3.8'
+
+services:
+  cloud:
+    build:
+      context: ./cloud
+    ports:
+      - "8002:8002"
+    volumes:
+      - ./cloud/storage:/app/storage
+    env_file:
+      - .env
+    command: uvicorn main:app --host 0.0.0.0 --port 8002
+
+  fog:
+    build:
+      context: ./fog
+    ports:
+      - "8001:8001"
+    volumes:
+      - ./models:/app/models
+    env_file:
+      - .env
+    depends_on:
+      - cloud
+    command: uvicorn main:app --host 0.0.0.0 --port 8001
+
+  edge:
+    build:
+      context: ./edge
+    env_file:
+      - .env
+    depends_on:
+      - fog
+    # Note: Accessing the host webcam from within a Docker container requires
+    # platform-specific configuration (e.g., --device=/dev/video0 on Linux).
+    # For simplicity in this cross-platform setup, the Dockerized edge service
+    # is primarily for testing the script's logic without live camera input.
+    # To run with a live webcam, it's recommended to run the edge script directly
+    # on the host machine.
+    command: python edge.py --role edge --fog-host http://fog:8001
+
+networks:
+  default:
+    driver: bridge
